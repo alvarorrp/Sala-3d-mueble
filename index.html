@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Sofá con baúl · Sala 3D</title>
+<meta name="claude:search" content="Maqueta 3D interactiva de un sofá con brazo, respaldar y baúl tipo chaise ubicado en una sala de departamento. Se gira y hace zoom con los dedos, con vistas de planta y frontal, opción de ver solo el sofá, cotas en centímetros y tapa del baúl que se abre. Parece un modelo de arquitectura o interiorismo en tonos crema.">
+<style>
+  :root { --ink:#2b2925; --muted:#7a746a; --bg:#f4f1ec; --card:rgba(255,255,255,.92); --teal:#0F6E56; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif; color:var(--ink); overscroll-behavior:none; }
+  #app { position:fixed; inset:0; touch-action:none; }
+  #app canvas { display:block; }
+  header { position:fixed; top:0; left:0; right:0; padding:calc(env(safe-area-inset-top) + 10px) 16px 8px; pointer-events:none; }
+  header h1 { margin:0; font-size:17px; font-weight:600; }
+  header p { margin:2px 0 0; font-size:12px; color:var(--muted); }
+  .bar { position:fixed; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom) + 10px); background:var(--card); border-radius:16px; padding:8px; display:grid; grid-template-columns:repeat(3,1fr); gap:6px; box-shadow:0 4px 18px rgba(0,0,0,.08); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+  .bar button { appearance:none; border:1px solid #ddd6cb; background:#fff; color:var(--ink); border-radius:10px; padding:10px 4px; font-size:13px; font-weight:500; }
+  .bar button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .lbl { font-size:11px; font-weight:600; color:var(--ink); background:rgba(255,255,255,.9); border:1px solid #cfc7b8; border-radius:6px; padding:1px 5px; white-space:nowrap; pointer-events:none; }
+  .lbl.room { color:#185FA5; border-color:#85B7EB; }
+  .lbl.tag { font-weight:500; color:var(--muted); border-style:dashed; }
+  #hint { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 128px); font-size:12px; color:var(--muted); background:var(--card); padding:5px 10px; border-radius:20px; transition:opacity .6s; pointer-events:none; white-space:nowrap; }
+  #err { display:none; position:fixed; inset:30% 20px auto; background:#fff; padding:16px; border-radius:12px; font-size:14px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<header>
+  <h1>Sofá 180 × 80 + baúl 60 × 70</h1>
+  <p>Medidas en cm · aprox. a escala del plano 1110 · muros cortados a 120</p>
+</header>
+<div id="hint">1 dedo: girar · 2 dedos: zoom y mover</div>
+<div class="bar">
+  <button id="tsolo">Solo sofá</button>
+  <button id="vtop">Planta</button>
+  <button id="vfront">Desde la TV</button>
+  <button id="tdim" class="on">Medidas</button>
+  <button id="troom" class="on">Sala</button>
+  <button id="tlid">Abrir baúl</button>
+</div>
+<div id="err">No se pudo cargar el visor 3D. Abre el archivo con conexión a internet (usa la librería three.js desde la web).</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const app = document.getElementById('app');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf4f1ec);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(innerWidth, innerHeight);
+labelRenderer.domElement.style.position = 'fixed';
+labelRenderer.domElement.style.inset = '0';
+labelRenderer.domElement.style.pointerEvents = 'none';
+document.body.appendChild(labelRenderer.domElement);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 5000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI / 2 - 0.02;
+controls.minDistance = 80;
+controls.maxDistance = 1400;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d0c2, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+sun.position.set(-120, 420, 520);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -300, right: 450, top: 400, bottom: -300, near: 10, far: 1500 });
+scene.add(sun);
+
+// Materials
+const M = {
+  fabric: new THREE.MeshStandardMaterial({ color: 0xefe9df, roughness: 0.95 }),
+  fabricDk: new THREE.MeshStandardMaterial({ color: 0xe2dacd, roughness: 0.95 }),
+  baul: new THREE.MeshStandardMaterial({ color: 0xe6ddd0, roughness: 0.95 }),
+  baulIn: new THREE.MeshStandardMaterial({ color: 0xc9b79c, roughness: 0.9 }),
+  floor: new THREE.MeshStandardMaterial({ color: 0xd9c4a3, roughness: 0.85 }),
+  balcony: new THREE.MeshStandardMaterial({ color: 0xcfcac2, roughness: 0.9 }),
+  wall: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.35, depthWrite: false }),
+  column: new THREE.MeshStandardMaterial({ color: 0xf2f0ec, roughness: 1, transparent: true, opacity: 0.6 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.6 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x2c2c2c, roughness: 0.5 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0xbfa37f, roughness: 0.7 }),
+  glass: new THREE.MeshStandardMaterial({ color: 0xbfdcec, roughness: 0.1, transparent: true, opacity: 0.25, depthWrite: false }),
+  rug: new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 1 }),
+};
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x8f8678, transparent: true, opacity: 0.55 });
+
+// x: 0 = pared TV, 250 = cara de la columna · z: 0 = borde isla, 250 = mampara · y: altura
+function box(x0, x1, y0, y1, z0, z1, mat, opts = {}) {
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0;
+  const geo = opts.round ? new RoundedBoxGeometry(w, h, d, 3, Math.min(opts.round, w / 2, h / 2, d / 2)) : new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x0 + w / 2, y0 + h / 2, z0 + d / 2);
+  m.castShadow = opts.shadow !== false;
+  m.receiveShadow = true;
+  if (opts.edges !== false && !opts.round) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat));
+  (opts.parent || scene).add(m);
+  return m;
+}
+
+// ---------- SALA ----------
+const room = new THREE.Group(); scene.add(room);
+const R = { parent: room };
+box(-10, 287, -1, 0, -60, 250, M.floor, { ...R, edges: false, shadow: false });
+box(-10, 287, -1, 0, 250, 320, M.balcony, { ...R, edges: false, shadow: false });
+box(-10, 0, 0, 120, -60, 250, M.wall, { ...R, shadow: false });            // pared TV
+box(277, 287, 0, 120, -60, 123, M.wall, { ...R, shadow: false });          // pared derecha (retiro)
+box(250, 287, 0, 120, 123, 250, M.column, { ...R });                       // columna
+// mampara
+box(0, 250, 0, 120, 249, 251, M.glass, { ...R, shadow: false });
+for (const x of [0, 125, 250]) box(x - 1.5, x + 1.5, 0, 120, 248, 252, M.dark, { ...R, edges: false });
+box(0, 287, 0, 110, 318, 320, M.glass, { ...R, shadow: false });           // baranda
+// isla cocina + bancos (corridos hacia el lado de la cocina)
+box(100, 270, 0, 88, -60, 0, M.white, { ...R });
+box(98, 272, 88, 92, -62, 2, M.white, { ...R });
+for (const x of [118, 158]) {
+  const s = new THREE.Group(); s.position.set(x, 0, 18); room.add(s);
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(17, 17, 5, 28), M.wood); seat.position.y = 65; seat.castShadow = true; s.add(seat);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 63, 12), M.dark); leg.position.y = 31.5; s.add(leg);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 2, 24), M.dark); base.position.y = 1; s.add(base);
+}
+// mueble TV + TV
+box(0, 37, 0, 50, 60, 180, M.wood, { ...R });
+box(2, 6, 85, 150, 65, 175, M.dark, { ...R });
+// alfombra
+box(60, 230, 0, 0.6, 85, 235, M.rug, { ...R, edges: false, shadow: false });
+
+// ---------- SOFÁ ----------
+const sofa = new THREE.Group(); scene.add(sofa);
+const S = { parent: sofa };
+box(170, 250, 0, 27, 80, 250, M.fabricDk, { ...S, round: 2 });           // base
+box(170, 250, 0, 60, 70, 80, M.fabric, { ...S, round: 2 });             // brazo 10 (lado isla)
+box(240, 250, 0, 75, 80, 210, M.fabric, { ...S, round: 2 });            // respaldar 130
+box(170, 240, 27, 42, 80, 145, M.fabric, { ...S, round: 4 });           // asiento 65
+box(170, 240, 27, 42, 145, 210, M.fabric, { ...S, round: 4 });          // asiento 65
+box(170, 250, 27, 42, 210, 250, M.fabric, { ...S, round: 4 });          // zona libre 40 × 80
+box(220, 240, 42, 72, 81, 145, M.fabric, { ...S, round: 6 });           // cojín resp. 65
+box(220, 240, 42, 72, 145, 209, M.fabric, { ...S, round: 6 });          // cojín resp. 65
+
+// ---------- BAÚL (junto a la mampara) ----------
+const baul = new THREE.Group(); scene.add(baul);
+const B = { parent: baul };
+box(100, 170, 0, 6, 190, 250, M.baulIn, { ...B, edges: false });
+box(100, 104, 0, 37, 190, 250, M.baul, { ...B, round: 1.5 });
+box(166, 170, 0, 37, 190, 250, M.baul, { ...B, round: 1.5 });
+box(104, 166, 0, 37, 190, 194, M.baul, { ...B, round: 1.5 });
+box(104, 166, 0, 37, 246, 250, M.baul, { ...B, round: 1.5 });
+const lid = new THREE.Group(); lid.position.set(170, 37, 0); baul.add(lid);   // bisagra del lado del sofá
+const lidMesh = new THREE.Mesh(new RoundedBoxGeometry(70, 5, 60, 3, 2), M.fabric);
+lidMesh.position.set(-35, 2.5, 220); lidMesh.castShadow = true; lidMesh.receiveShadow = true; lid.add(lidMesh);
+let lidTarget = 0;
+
+// ---------- COTAS ----------
+const dims = new THREE.Group(); scene.add(dims);
+const roomDims = new THREE.Group(); dims.add(roomDims);
+const dimMat = new THREE.LineBasicMaterial({ color: 0x2b2925 });
+const roomMat = new THREE.LineBasicMaterial({ color: 0x185FA5 });
+const labels = [];
+const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+function label(text, pos, cls = 'lbl', parent = dims) {
+  const el = document.createElement('div'); el.className = cls; el.textContent = text;
+  const o = new CSS2DObject(el); o.position.copy(pos); parent.add(o); labels.push(o); return o;
+}
+function dim(a, b, text, isRoom = false) {
+  const A = new THREE.Vector3(...a), Bv = new THREE.Vector3(...b);
+  const parent = isRoom ? roomDims : dims;
+  const g = new THREE.BufferGeometry().setFromPoints([A, Bv]);
+  parent.add(new THREE.Line(g, isRoom ? roomMat : dimMat));
+  const dir = Bv.clone().sub(A).normalize();
+  const perp = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+  for (const P of [A, Bv]) {
+    const t = new THREE.BufferGeometry().setFromPoints([P.clone().addScaledVector(perp, -4), P.clone().addScaledVector(perp, 4)]);
+    parent.add(new THREE.Line(t, isRoom ? roomMat : dimMat));
+  }
+  label(text + ' cm', A.clone().add(Bv).multiplyScalar(0.5), isRoom ? 'lbl room' : 'lbl', parent);
+}
+// sofá
+dim([250, 100, 70], [250, 100, 250], 'Largo 180');
+dim([170, 66, 64], [250, 66, 64], 'Fondo 80');
+dim([250, 82, 80], [250, 82, 210], 'Respaldar 130');
+dim([250, 82, 210], [250, 82, 250], 'Libre 40');
+dim([166, 0, 66], [166, 60, 66], 'Alto brazo 60');
+dim([256, 0, 214], [256, 75, 214], 'Alto 75');
+dim([200, 48, 80], [200, 48, 145], 'Asiento 65');
+dim([200, 48, 145], [200, 48, 210], 'Asiento 65');
+// baúl
+dim([100, 46, 186], [170, 46, 186], 'Baúl 70');
+dim([95, 46, 190], [95, 46, 250], 'Baúl 60');
+dim([96, 0, 254], [96, 42, 254], 'Alto 42');
+// sala
+dim([37, 2, 120], [170, 2, 120], 'A la TV 130', true);
+dim([0, 2, 225], [100, 2, 225], 'Paso 100', true);
+dim([210, 2, 0], [210, 2, 70], 'Isla–sofá 70', true);
+dim([0, 2, 262], [250, 2, 262], 'Ancho sala 250', true);
+dim([-18, 2, 0], [-18, 2, 250], 'Isla–mampara 250', true);
+label('Isla cocina', new THREE.Vector3(185, 100, -30), 'lbl tag', roomDims);
+label('Mueble TV', new THREE.Vector3(18, 60, 120), 'lbl tag', roomDims);
+label('Columna', new THREE.Vector3(268, 130, 186), 'lbl tag', roomDims);
+label('Mampara · balcón', new THREE.Vector3(60, 130, 252), 'lbl tag', roomDims);
+
+// ---------- VISTAS ----------
+const target = new THREE.Vector3(140, 30, 130);
+const views = {
+  v3d:    { pos: [-230, 470, -230], tgt: [150, 10, 150] },
+  vtop:   { pos: [140, 720, 131], tgt: [140, 0, 130] },
+  solo:   { pos: [-230, 340, -120], tgt: [175, 20, 165] },
+  vfront: { pos: [-280, 400, 165], tgt: [200, 20, 165] },
+};
+let anim = null;
+function goView(id) {
+  const v = views[id];
+  anim = { fromP: camera.position.clone(), toP: new THREE.Vector3(...v.pos), fromT: controls.target.clone(), toT: new THREE.Vector3(...v.tgt), t: 0 };
+  for (const k of Object.keys(views)) document.getElementById(k)?.classList.toggle('on', k === id);
+}
+function fit() {
+  const portrait = innerHeight > innerWidth;
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = portrait ? 55 : 40;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  labelRenderer.setSize(innerWidth, innerHeight);
+}
+camera.position.set(...views.v3d.pos);
+controls.target.copy(target);
+fit();
+addEventListener('resize', fit);
+
+for (const k of Object.keys(views)) { const b = document.getElementById(k); if (b) b.onclick = () => goView(k); }
+const tdim = document.getElementById('tdim');
+tdim.onclick = () => { dims.visible = !dims.visible; tdim.classList.toggle('on', dims.visible); };
+const troom = document.getElementById('troom');
+const tsolo = document.getElementById('tsolo');
+let solo = false;
+function setRoom(v) { room.visible = v; roomDims.visible = v; troom.classList.toggle('on', v); }
+function setSolo(v) { solo = v; tsolo.classList.toggle('on', v); tsolo.textContent = v ? 'Ver sala' : 'Solo sofá'; }
+troom.onclick = () => { setRoom(!room.visible); if (room.visible && solo) setSolo(false); };
+tsolo.onclick = () => { setSolo(!solo); setRoom(!solo); goView(solo ? 'solo' : 'v3d'); };
+const tlid = document.getElementById('tlid');
+tlid.onclick = () => { lidTarget = lidTarget ? 0 : 1; tlid.textContent = lidTarget ? 'Cerrar baúl' : 'Abrir baúl'; tlid.classList.toggle('on', !!lidTarget); };
+setTimeout(() => document.getElementById('hint').style.opacity = 0, 4000);
+
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+renderer.setAnimationLoop(() => {
+  if (anim) {
+    anim.t = Math.min(1, anim.t + 0.035);
+    const e = ease(anim.t);
+    camera.position.lerpVectors(anim.fromP, anim.toP, e);
+    controls.target.lerpVectors(anim.fromT, anim.toT, e);
+    if (anim.t >= 1) anim = null;
+  }
+  const goal = -lidTarget * (Math.PI * 0.55);
+  lid.rotation.z += (goal - lid.rotation.z) * 0.12;
+  for (const l of labels) l.visible = shown(l.parent);
+  controls.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+});
+</script>
+<script>
+  setTimeout(() => { if (!document.querySelector('#app canvas')) document.getElementById('err').style.display = 'block'; }, 6000);
+</script>
+</body>
+</html>
